@@ -179,15 +179,20 @@ static int
 wait_for_finish(pid_t pids[], const int pids_size)
 {
   int first_error = 0;
+
   // Wait for all processes to finish
   for (int i = 0; i < pids_size; i++)
     {
       int status;
 
-      if (waitpid(pids[i], &status, 0) == -1)
+      while (waitpid(pids[i], &status, 0) == -1)
 	{
-	  int r = errno;
 	  _cleanup_free_ char *err_msg = NULL;
+	  int r = errno;
+
+	  if (r == EINTR)
+	    continue;
+
 	  if (asprintf(&err_msg, "waitpid(%i) failed: %s\n", i, strerror(r)) < 0)
             return -ENOMEM;
           reset_prog_mode();
