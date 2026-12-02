@@ -26,9 +26,14 @@
 
 extern char **environ;
 
+#define VENDOR_KEYRING "/usr/lib/systemd/import-pubring.pgp"
+#define ADMIN_KEYRING "/etc/systemd/import-pubring.pgp"
+
 bool
 verify_signature(const char *file, char *key, char **error)
 {
+  char *argv[8];
+  int argc = 0;
   int r;
 
   MSG_FUNC("file='%s', key='%s'", file, key);
@@ -37,8 +42,29 @@ verify_signature(const char *file, char *key, char **error)
   move(2,2);
   refresh();
 
-  r = exec_cmd(true, "gpgv", "gpgv", "--keyring", "/etc/systemd/import-pubring.gpg",
-	       (char *)key, (char *)file, NULL);
+  argv[argc++] = "gpgv";
+  if (access(VENDOR_KEYRING, R_OK) == 0)
+    {
+      argv[argc++] = "--keyring";
+      argv[argc++] = VENDOR_KEYRING;
+    }
+  if (access(ADMIN_KEYRING, R_OK) == 0)
+    {
+      argv[argc++] = "--keyring";
+      argv[argc++] = ADMIN_KEYRING;
+    }
+  if (argc == 1)
+    {
+      MSG_ERROR("Neither %s nor %s exist", VENDOR_KEYRING, ADMIN_KEYRING);
+      if (error)
+	*error = "No gpg keyring found to verify the signature";
+      return false;
+    }
+  argv[argc++] = key;
+  argv[argc++] = (char *)file;
+  argv[argc] = NULL;
+
+  r = exec_cmdv(true, "gpgv", argv);
   if (r < 0)
     {
       MSG_ERROR("Failed to run gpgv: %s", strerror(-r));

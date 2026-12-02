@@ -22,7 +22,6 @@ exec_cmd(bool use_ncurses, const char *cmd, ...)
   _cleanup_free_ char **argv = NULL;
   va_list args, args_copy;
   int argc;
-  int r;
 
   argc = 0;
   va_start(args, cmd);
@@ -42,6 +41,17 @@ exec_cmd(bool use_ncurses, const char *cmd, ...)
     argv[i] = (char *)va_arg(args, const char *);
   argv[argc] = NULL;
   va_end(args);
+
+  return exec_cmdv(use_ncurses, cmd, argv);
+}
+
+/* Executes a command using posix_spawnp and waits for it to finish.
+   Returns 0 on success, -errno on failure, > 0 exit code of the
+   called command. */
+int
+exec_cmdv(bool use_ncurses, const char *cmd, char *const argv[])
+{
+  int r;
 
   pid_t pid;
   if (use_ncurses)

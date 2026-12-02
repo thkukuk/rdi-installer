@@ -14,7 +14,7 @@
 # May be specified more than once to import several keys.
 
 RDII_CONFIG_FILE="/run/rdi-installer/rdii-config"
-KEYRING="/etc/systemd/import-pubring.gpg"
+KEYRING="/etc/systemd/import-pubring.pgp"
 
 cmdline=$(cat /proc/cmdline)
 
@@ -55,7 +55,6 @@ for key in "${PUBKEYS[@]}"; do
     fi
 
     WORKDIR=$(mktemp -d)
-    mkdir -m 700 "$WORKDIR/gnupg"
 
     case "$key" in
         http://*|https://*|ftp://*)
@@ -76,8 +75,8 @@ for key in "${PUBKEYS[@]}"; do
             ;;
     esac
 
-    if gpg --homedir "$WORKDIR/gnupg" --no-options --batch --import \
-           --no-default-keyring --keyring "$KEYRING" "$WORKDIR/key.asc"; then
+    gpg --dearmor < "$WORKDIR/key.asc" >> "$KEYRING"
+    if [ $? -eq 0 ]; then
         echo "rdii-pubkey-setup: Imported public key into $KEYRING"
     else
         echo "rdii-pubkey-setup: Failed to import public key into $KEYRING" >&2

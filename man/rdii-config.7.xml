@@ -387,9 +387,11 @@
             ASCII armored gpg public key is downloaded from that URL. Otherwise
             the value is treated as a Base64 encoded ASCII armored gpg public
             key and decoded directly. In both cases the key is imported into
-            the keyring <filename>/etc/systemd/import-pubring.gpg</filename>
-            used by <command>rdi-installer</command> to verify downloaded
-            images. May be specified more than once to import several keys.
+            the keyring <filename>/etc/systemd/import-pubring.pgp</filename>,
+            which <command>rdi-installer</command> checks in addition to the
+            vendor keyring <filename>/usr/lib/systemd/import-pubring.pgp</filename>
+            when verifying downloaded images. May be specified more than once
+            to import several keys.
           </para>
         </listitem>
       </varlistentry>

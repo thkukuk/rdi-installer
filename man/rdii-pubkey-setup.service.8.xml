@@ -22,13 +22,14 @@
     </para>
     <para>
       <command>rdi-installer</command> verifies downloaded raw disk images
-      with <command>gpgv</command> against the keyring
-      <filename>/etc/systemd/import-pubring.gpg</filename>, which already
-      contains the key used for the official repositories. If an image is
-      signed with a different key, that key must be imported into the keyring
-      first. This service allows doing so dynamically at boot via the
-      <literal>rdii.pubkey</literal> parameter, without having to rebuild the
-      installer image.
+      with <command>gpgv</command> against the vendor keyring
+      <filename>/usr/lib/systemd/import-pubring.pgp</filename>, which already
+      contains the key used for the official repositories, and the keyring
+      <filename>/etc/systemd/import-pubring.pgp</filename>, if it exists. If
+      an image is signed with a different key, that key must be imported into
+      the latter keyring first. This service allows doing so dynamically at
+      boot via the <literal>rdii.pubkey</literal> parameter, without having to
+      rebuild the installer image.
     </para>
   </refsect1>
 
@@ -57,8 +58,10 @@
           </para>
           <para>
             In both cases the key is added to the keyring
-            <filename>/etc/systemd/import-pubring.gpg</filename> used by
-            <command>rdi-installer</command> to verify downloaded images.
+            <filename>/etc/systemd/import-pubring.pgp</filename>, checked by
+            <command>rdi-installer</command> in addition to the vendor
+            keyring <filename>/usr/lib/systemd/import-pubring.pgp</filename>
+            when verifying downloaded images.
             <literal>rdii.pubkey</literal> may be specified more than once
             to import several keys.
           </para>
@@ -83,9 +86,15 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><filename>/etc/systemd/import-pubring.gpg</filename></term>
+        <term><filename>/etc/systemd/import-pubring.pgp</filename></term>
         <listitem>
           <para>The gpg keyring the public key(s) are imported into.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/usr/lib/systemd/import-pubring.pgp</filename></term>
+        <listitem>
+          <para>The vendor gpg keyring, checked by <command>rdi-installer</command> in addition to <filename>/etc/systemd/import-pubring.pgp</filename> when verifying downloaded images.</para>
         </listitem>
       </varlistentry>
     </variablelist>

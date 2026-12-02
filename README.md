@@ -47,9 +47,9 @@ Raw Images compressed with xz, gzip, bzip2 or zstd are supported. The images wil
 
 The `rdi-installer` application tries to download a gpg signed sha256 hash for an image and uses that to verify the image. If the image URL is `https://download.example.org/example-image.raw.xz`, attempts will be made to also download the files `https://download.example.org/example-image.raw.xz.sha256` and `https://download.example.org/example-image.raw.xz.sha256.asc`.
 
-Signature verification is done by `gpgv` with a keyring at `/etc/systemd/import-pubring.gpg`. The signing key must be imported into that keyring for verification to succeed. If the signature file cannot be downloaded or verification fails, the installer will warn the user but still allow the installation to proceed.
+Signature verification is done by `gpgv` with the keyrings `/usr/lib/systemd/import-pubring.pgp` and `/etc/systemd/import-pubring.pgp` (whichever of the two exist). The signing key must be imported into one of these keyrings for verification to succeed. If the signature file cannot be downloaded or verification fails, the installer will warn the user but still allow the installation to proceed.
 
-The keyring already contains the key used for the official repositories. To verify images signed with a different key, import that key at boot time via the `rdii.pubkey` option, processed by `rdii-pubkey-setup.service`.
+The vendor keyring (`/usr/lib/systemd/import-pubring.pgp`) already contains the key used for the official repositories. To verify images signed with a different key, import that key at boot time via the `rdii.pubkey` option, processed by `rdii-pubkey-setup.service`, which adds it to `/etc/systemd/import-pubring.pgp`.
 
 ## Options
 
@@ -264,10 +264,11 @@ and injection of SSH public keys via boot parameters.
 This script provides a systemd service and a bash script that parses
 the Linux kernel command line (`/proc/cmdline`) and config file at
 boot time and imports additional gpg public keys into the keyring
-(`/etc/systemd/import-pubring.gpg`) used by `rdi-installer` to verify
-downloaded raw disk images. This is needed if an image is signed with
-a key other than the one used for the official repositories, which is
-already contained in the keyring.
+(`/etc/systemd/import-pubring.pgp`), checked by `rdi-installer` in
+addition to the vendor keyring (`/usr/lib/systemd/import-pubring.pgp`)
+when verifying downloaded raw disk images. This is needed if an image
+is signed with a key other than the one used for the official
+repositories, which is already contained in the vendor keyring.
 
 | Parameter | Format | Description |
 | --------- | ------ | ----------- |
