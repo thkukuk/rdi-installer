@@ -95,6 +95,7 @@ verify_signature(const char *file, char *key, char **error)
       return false;
     }
 
+  MSG_INFO("verify_signature(%s) succeeded", file);
   return true;
 }
 
@@ -134,6 +135,8 @@ fix_partition_table(const char *device)
       keywait(8, 0, NULL, wait_sec);
       return -ECHILD;
     }
+
+  MSG_INFO("fix_partition_table(%s) succeeded", device);
   return 0;
 }
 
@@ -202,9 +205,11 @@ cleanup_after_error(int all_pipes[], const int all_pipe_size,
 }
 
 static int
-wait_for_finish(pid_t pids[], const int pids_size)
+wait_for_finish(pid_t pids[], const char *names[], const int pids_size)
 {
   int first_error = 0;
+
+  MSG_FUNC();
 
   // Wait for all processes to finish
   for (int i = 0; i < pids_size; i++)
@@ -219,8 +224,9 @@ wait_for_finish(pid_t pids[], const int pids_size)
 	  if (r == EINTR)
 	    continue;
 
-	  if (asprintf(&err_msg, "waitpid(%i) failed: %s\n", i, strerror(r)) < 0)
+	  if (asprintf(&err_msg, "waitpid(%s) failed: %s\n", names[i], strerror(r)) < 0)
             return -ENOMEM;
+	  MSG_ERROR("%s", err_msg);
           reset_prog_mode();
           show_error_popup("Cannot finish installation correctly.",
 			   err_msg, NULL);
@@ -230,7 +236,17 @@ wait_for_finish(pid_t pids[], const int pids_size)
       if (WIFEXITED(status))
 	{
 	  if (WEXITSTATUS(status) && first_error == 0)
-	    first_error = WEXITSTATUS(status);
+	    {
+	      first_error = WEXITSTATUS(status);
+
+              _cleanup_free_ char *err_msg = NULL;
+              if (asprintf(&err_msg, "'%s' quit with exit code %d", names[i], first_error) < 0)
+                return -ENOMEM;
+	      MSG_ERROR("%s", err_msg);
+              reset_prog_mode();
+              show_error_popup("Cannot finish installation correctly.",
+                               err_msg, NULL);
+	    }
 	}
       else if (WIFSIGNALED(status))
 	{
@@ -238,8 +254,9 @@ wait_for_finish(pid_t pids[], const int pids_size)
 	  if (WTERMSIG(status) != SIGPIPE)
 	    {
               _cleanup_free_ char *err_msg = NULL;
-              if (asprintf(&err_msg, "Process %i killed by signal %d", i, WTERMSIG(status)) < 0)
+              if (asprintf(&err_msg, "'%s' killed by signal %d", names[i], WTERMSIG(status)) < 0)
                 return -ENOMEM;
+	      MSG_ERROR("%s", err_msg);
               reset_prog_mode();
               show_error_popup("Cannot finish installation correctly.",
                                err_msg, NULL);
@@ -249,12 +266,22 @@ wait_for_finish(pid_t pids[], const int pids_size)
       else
 	{
           _cleanup_free_ char *err_msg = NULL;
-          if (asprintf(&err_msg, "Process %i terminated abnormally", i) < 0)
+          if (asprintf(&err_msg, "'%s' terminated abnormally", names[i]) < 0)
             return -ENOMEM;
+	  MSG_ERROR("%s", err_msg);
           reset_prog_mode();
           show_error_popup("Cannot finish installation correctly.",
                            err_msg, NULL);
 	  first_error = 1;
+	}
+
+      if (first_error)
+	{
+	  // Don't wait for the rest of the pipeline to notice EOF/SIGPIPE
+	  // on their own, which could take a while (or never happen, if a
+	  // downstream process is stuck). Stop it right away.
+	  kill_and_reap(&pids[i + 1], pids_size - (i + 1));
+	  break;
 	}
     }
   reset_prog_mode();
@@ -441,7 +468,15 @@ write_net_image(const char *url, const char *device)
   // Close its copies of the pipes so the childs don't hang waiting for EOF
   cleanup_pipes_and_actions(all_pipes, all_pipe_size, fa, fa_size);
 
-  return wait_for_finish(pids, pids_size);
+  const char *names[] = { "wget", "tee", decomp_args[0], "dd", "sha256sum" };
+  r = wait_for_finish(pids, names, pids_size);
+
+  if (r != 0)
+    MSG_ERROR("url='%s', device='%s', returned %i", url, device, r);
+  else
+    MSG_INFO("Success: url='%s', device='%s'", url, device);
+
+  return r;
 }
 
 static int
@@ -553,7 +588,15 @@ write_local_image(const char *file, const char *device)
   // Close its copies of the pipes so the childs don't hang waiting for EOF
   cleanup_pipes_and_actions(all_pipes, all_pipe_size, fa, fa_size);
 
-  return wait_for_finish(pids, pids_size);
+  const char *names[] = { "pv", decomp_args[0], "dd" };
+  r = wait_for_finish(pids, names, pids_size);
+
+  if (r != 0)
+    MSG_ERROR("file='%s', device='%s', returned %i", file, device, r);
+  else
+    MSG_INFO("Success: file='%s', device='%s'", file, device);
+
+  return r;
 }
 
 static bool
