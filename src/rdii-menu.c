@@ -34,6 +34,9 @@ keywait(int y, int x, const char *text, int sec)
   if (sec < 0)
     sec = 5;
 
+  // Discard any keys pressed before we started waiting
+  flushinp();
+
   // Set 100ms timeout for getch() to allow animation
   timeout(100);
 
@@ -47,9 +50,17 @@ keywait(int y, int x, const char *text, int sec)
       else
 	mvprintw(y, x, "%s", msg);
       refresh();
-      if (getch() != ERR)
+      int ch = getch();
+      if (ch == KEY_RESIZE)
 	{
-	  MSG_INFO("keywait: key pressed");
+	  // Terminal was resized, not an actual key press: redraw
+	  // and keep waiting instead of treating this as "pressed".
+	  MSG_INFO("keywait: terminal resized, ignoring");
+	  continue;
+	}
+      if (ch != ERR)
+	{
+	  MSG_INFO("keywait: key pressed (code=%d)", ch);
 	  break;
 	}
       elapsed_ms += 100;
