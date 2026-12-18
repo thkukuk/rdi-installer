@@ -438,7 +438,7 @@ show_main_menu(const char *def_image, const char *def_device, const char *def_md
 			     NULL, NULL);
 	  else
 	    {
-	      r = run_installation(image, device, mdraid, preserve_ssh_hostkey);
+	      r = run_installation(image, device, mdraid, preserve_ssh_hostkey, false);
 	      if (r == 0)
 		{
 		  r = show_post_menu();

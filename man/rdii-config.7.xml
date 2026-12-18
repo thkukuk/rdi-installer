@@ -166,6 +166,17 @@
             invalid, <command>rdi-installer</command> falls back to
             the normal interactive menu.
           </para>
+          <para>
+            Since configuring <literal>rdii.autoinstall</literal>
+            together with <literal>rdii.url</literal> and
+            <literal>rdii.device</literal> already expresses the intent
+            to overwrite that device, the final "PERMANENT DATA LOSS"
+            confirmation is skipped, and the screen shown after the
+            image was written successfully is dismissed automatically
+            after <literal>rdii.autoinstall.popup_timeout</literal>
+            seconds (30 seconds if not set). An error-free automatic
+            installation therefore needs no user interaction.
+          </para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -226,7 +237,11 @@
             greater than <literal>0</literal>, the popup is
             automatically dismissed after that many seconds and
             treated as if it had been answered with
-            <literal>YES</literal>, instead of waiting for a keypress.
+            <literal>NO</literal>, instead of waiting for a keypress.
+            Warnings are only shown for unexpected conditions, e.g. a
+            mounted target device or a missing or invalid checksum or
+            signature, so a timeout aborts the installation instead of
+            accepting the risk without an explicit answer.
           </para>
         </listitem>
       </varlistentry>

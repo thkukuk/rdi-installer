@@ -653,19 +653,26 @@ sha256_eq(const char *path1, const char *path2)
   - first disk is "device"
   - second disk is "mdraid"
   - new device name is "/dev/md0"
+
+  "autoinstall": the installation was started via rdii.autoinstall.
+  The admin already consented to overwriting the device by configuring
+  rdii.url and rdii.device together with rdii.autoinstall, so the final
+  "PERMANENT DATA LOSS" confirmation is skipped and the success screen
+  does not wait for a keypress. Warnings about unexpected conditions
+  (mounted device, missing checksum/signature) are still shown.
 */
 int
 run_installation(const char *url, const char *device, const char *mdraid,
-		 bool preserve_ssh_hostkey)
+		 bool preserve_ssh_hostkey, bool autoinstall)
 {
   _cleanup_free_ char *d_sha256_fn = NULL;
   _cleanup_free_ char *ssh_backup_dir = NULL;
   bool is_neturl = startswith(url, "https://") || startswith(url, "http://");
   int r;
 
-  MSG_FUNC("url='%s', device='%s', mdraid='%s', preserve_ssh_hostkey=%s",
+  MSG_FUNC("url='%s', device='%s', mdraid='%s', preserve_ssh_hostkey=%s, autoinstall=%s",
 	   strna(url), strna(device), strna(mdraid),
-           strbool(preserve_ssh_hostkey));
+           strbool(preserve_ssh_hostkey), strbool(autoinstall));
 
   if (is_device_mounted(device))
     {
@@ -813,11 +820,16 @@ run_installation(const char *url, const char *device, const char *mdraid,
 	return -ENOMEM;
     }
 
-  print_global_header_footer(NULL, NO_SELECTION);
-  refresh();
-  if (!show_warning_popup("WARNING: PERMANENT DATA LOSS - Are you absolutely sure?",
-			  url, device_line))
-    return 1;
+  if (autoinstall)
+    MSG_INFO("Autoinstall: %s %s, no confirmation required", url, device_line);
+  else
+    {
+      print_global_header_footer(NULL, NO_SELECTION);
+      refresh();
+      if (!show_warning_popup("WARNING: PERMANENT DATA LOSS - Are you absolutely sure?",
+			      url, device_line))
+	return 1;
+    }
 
   if (preserve_ssh_hostkey)
     {
@@ -942,11 +954,12 @@ run_installation(const char *url, const char *device, const char *mdraid,
         }
     }
 
-  // Only wait indefinitely when explicit confirmation was requested;
-  // otherwise auto-dismiss after popup_timeout, or after
+  // Only wait indefinitely in the interactive menu when explicit
+  // confirmation was requested; for an automatic installation, or if
+  // confirmation isn't required, auto-dismiss after popup_timeout, or after
   // INFO_POPUP_DEFAULT_TIMEOUT_MS if no custom timeout was configured.
   // keywait() treats sec == 0 as "wait forever".
-  int wait_sec = confirm_infos ? 0 :
+  int wait_sec = (confirm_infos && !autoinstall) ? 0 :
     (popup_timeout > 0 ? popup_timeout : INFO_POPUP_DEFAULT_TIMEOUT_MS / 1000);
   keywait(LINES-3, 0, NULL, wait_sec);
 
